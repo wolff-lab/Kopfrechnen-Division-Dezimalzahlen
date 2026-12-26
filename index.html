@@ -6,12 +6,13 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="manifest" href="site.webmanifest">
-<title>Mission Labyrinth – Die fünf Tore</title><link rel="stylesheet" href="style.css"></head>
+<title>Mission Labyrinth – Die fünf Tore</title><link rel="stylesheet" href="style.css?v=rescue1"></head>
 <body data-scene="home">
 <div id="sky"></div><div id="doors"><i></i><i></i></div><div id="world"></div><div id="dust"></div>
 <header><div><button class="orb" id="home" aria-label="Hauptmenü" data-icon="home"></button><div id="level"></div></div><div><button class="orb" id="overview" data-icon="map" aria-label="Übersicht"></button><button class="orb" id="sound" data-icon="on" aria-label="Ton ausschalten"></button><button class="orb" id="help" aria-label="Spielanleitung">?</button></div></header>
+<video id="rescue" playsinline preload="auto" hidden></video>
 <main id="panel"></main>
 <aside id="controls" hidden><div id="items"><span id="shields"></span><button class="orb" id="restart" data-icon="reset" aria-label="Level neu starten"></button></div><div id="pad"><button data-dir="up" aria-label="Nach oben"></button><button data-dir="left" aria-label="Nach links"></button><button data-dir="down" aria-label="Nach unten"></button><button data-dir="right" aria-label="Nach rechts"></button></div><button id="wait">Warten</button><div id="status" role="status"></div></aside>
 <dialog id="modal"><div id="content"></div></dialog>
 <audio id="music" loop preload="auto" src="theme.mp3"></audio><audio id="slurp" preload="auto" src="slurp.mp3"></audio>
-<script type="module" src="game.js?v=adaptive2"></script></body></html>
+<script type="module" src="game.js?v=rescue1"></script></body></html>

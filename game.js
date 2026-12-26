@@ -17,9 +17,9 @@ function fx(f,end,duration,volume=.12,noise=false,delay=0){
 }
 function shine(){fx(1400,1740,.48,.07);fx(2600,2800,.5,.04,false,.1)}
 $('sound').onclick=()=>{muted=!muted;$('sound').innerHTML=icon(muted?'off':'on');$('sound').setAttribute('aria-label',muted?'Ton einschalten':'Ton ausschalten');if(muted){music.pause();$('slurp').pause();ctx?.suspend()}else audio()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){music.pause();ctx?.suspend()}else if(scene!=='home')audio()})
+
 function later(ms,fn){let n=serial;setTimeout(()=>{if(n===serial)fn()},ms)}
-function show(name,html=''){serial++;modal.close();scene=name;document.body.dataset.scene=name;panel.innerHTML=html;$('controls').hidden=name!=='maze';$('level').innerHTML='<b>'+(test?'Test · ':'')+'Tor '+(level+1)+'/5</b><span> · '+levels[level][0]+'</span>';if(!['maze','lost','escape','win'].includes(name))view?.stop()}
+function show(name,html=''){serial++;modal.close();if(name!=='win')film.hidden=true;scene=name;document.body.dataset.scene=name;panel.innerHTML=html;$('controls').hidden=name!=='maze';$('level').innerHTML='<b>'+(test?'Test · ':'')+'Tor '+(level+1)+'/5</b><span> · '+levels[level][0]+'</span>';if(!['maze','lost','escape','win'].includes(name))view?.stop()}
 function btn(label,fn,cls='primary',where=panel){let b=document.createElement('button');b.innerHTML=label;b.className=cls;b.onclick=fn;where.append(b);return b}
 function home(){test=false;level=0;show('home','<div class="start"></div>');let box=panel.firstChild;btn(icon('play')+'SPIELEN',()=>{audio();choose()},'primary',box)}
 function choose(){show('choose','<h1>Wähle deine Figur</h1><div class="choices"></div>');['Abenteurerin','Abenteurer'].forEach((a,i)=>btn(a,()=>{female=!i;run=newRun();shine();if(test)maze();else{level=0;gate()}},'hero',panel.lastChild))}
@@ -46,6 +46,7 @@ function shields(){$('shields').innerHTML=icon('shield')+s.shields;$('shields').
 function maze(){
  queued=null;s=init(level);busy=false;overview=false;show('maze');$('overview').setAttribute('aria-pressed','false');$('wait').hidden=level<2;shields();status(s.tip,5600)
  view??=createWorld($('world'));view.start(s,female)
+ if(level===4)prepareRescue()
 }
 $('overview').onclick=()=>{overview=!overview;view.map(overview);$('overview').setAttribute('aria-pressed',String(overview));status(overview?'Gesamtübersicht':'Automatischer Zoom',1200)}
 function move(dir){
@@ -64,9 +65,61 @@ function move(dir){
  if(queued){let next=queued;queued=null;move(next)}
  })
 }
+// Only the selected explorer's film is requested, once the last maze opens.
+const film=$('rescue')
+function prepareRescue(){
+ const src=female?'rescue-f.mp4':'rescue-m.mp4'
+ if(film.getAttribute('src')!==src||film.error)film.src=src
+ film.muted=muted
+ film.volume=.48
+ film.setAttribute('aria-label',(female?'Die Abenteurerin':'Der Abenteurer')+' entkommt dem einstürzenden Tempel und fliegt im Hubschrauber in den Sonnenuntergang.')
+}
+function playRescue(){
+ if(scene!=='escape'||document.hidden)return
+ const id=serial
+ film.play().catch(err=>{
+  if(id!==serial||document.hidden||err.name==='AbortError')return
+  if(err.name!=='NotAllowedError'){endRescue();return}
+  panel.replaceChildren()
+  btn(icon('play')+'Finale starten',playRescue)
+ })
+}
+function endRescue(){
+ if(scene!=='escape')return
+ film.pause()
+ film.hidden=!!film.error||film.readyState<2
+ victory()
+ if(!document.hidden)audio()
+}
+function stalled(){
+ const at=film.currentTime
+ later(7000,()=>{
+  if(scene==='escape'&&!document.hidden&&film.currentTime===at&&!panel.querySelector('.skip')){
+   btn('Zum Sieg',endRescue,'small skip')
+  }
+ })
+}
+film.onwaiting=stalled
+film.onplaying=()=>{if(scene==='escape')panel.replaceChildren()}
+film.onended=film.onerror=endRescue
+film.onpause=()=>{
+ if(scene==='escape'&&!film.ended&&!document.hidden&&film.paused&&!panel.firstChild)btn(icon('play')+'Weiter',playRescue)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){film.pause();music.pause();ctx?.suspend()}
+ else if(scene==='escape')playRescue()
+ else if(scene!=='home')audio()
+})
 function finish(){
  if(level<4){victory();return}
- show('escape');view.escape();fx(400,45,4,.65,true);for(let i=0;i<9;i++)fx(170,40,.8,.25,false,i*.42);later(4400,victory)
+ show('escape')
+ view.stop()
+ music.pause()
+ prepareRescue()
+ film.hidden=false
+ film.currentTime=0
+ stalled()
+ playRescue()
 }
 function victory(){
  let last=level===4;show('win','<div class="panel stack victory"><div class="portrait" style="background-position:'+(female?'left':'right')+' 21%"></div><h1>'+(last?'Du bist entkommen!':'Tor '+(level+1)+' geschafft!')+'</h1><p>'+(last?'Der Tempel ist eingestürzt. Du bist in Sicherheit!':'Du hast das Labyrinth „'+levels[level][0]+'“ gemeistert.')+'</p></div>')
@@ -74,7 +127,9 @@ function victory(){
  if(test)btn('Zur Levelwahl',tests,'primary',box)
  else if(!last)btn('Weiter zu Tor '+(level+2),()=>{advanceGate(run);level++;gate()},'primary',box)
  else btn('Noch einmal',chooseFromStart,'primary',box)
- btn('Hauptmenü',home,'small',box)
+ const actions=document.createElement('div');actions.className='victoryActions';box.append(actions)
+ if(last)btn(icon('play')+'Finale noch einmal',finish,'small',actions)
+ btn('Hauptmenü',home,'small',actions)
  for(let i=0;i<65;i++){let b=document.createElement('i');b.style='position:absolute;width:8px;height:13px;top:-20px;left:'+Math.random()*100+'%;background:'+['#ffbc32','#23ffc5','#fff5a2'][i%3];panel.appendChild(b);b.animate([{transform:'translate(0,0)'},{transform:'translate('+((Math.random()-.5)*250)+'px,110vh) rotate(620deg)'}],{duration:2200+Math.random()*2400,delay:Math.random()*1150})}
 }
 function chooseFromStart(){level=0;choose()}
