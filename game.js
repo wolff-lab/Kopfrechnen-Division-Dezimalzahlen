@@ -1,11 +1,11 @@
-import {levels,init,step,question} from './logic.mjs'
+import {levels,init,step,question,newRun,retryGate,recordAnswer,advanceGate} from './logic.mjs?v=adaptive1'
 import {createWorld} from './world.js'
 const $=id=>document.getElementById(id),panel=$('panel'),modal=$('modal'),music=$('music')
 const paths={home:'M3 11 12 3 21 11 M5 10V21H10V14H14V21H19V10',map:'M3 5 9 2 15 5 21 2V19L15 22 9 19 3 22Z M9 2V19 M15 5V22',on:'M3 9H7L12 4V20L7 15H3Z M16 8Q20 12 16 16 M19 4Q26 12 19 20',off:'M3 9H7L12 4V20L7 15H3Z M16 9L22 15 M22 9L16 15',reset:'M4 10A8.3 8.3 0 1 1 5 17 M4 4V10H10',flask:'M9 3H15 M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3 M8 14H16',play:'M5 3L21 12L5 21Z',shield:'M12 2L21 5V11Q21 18 12 22Q3 18 3 11V5Z M8 12L11 15 16 9'}
 function icon(i){return '<svg viewBox="0 0 24 24" fill="'+(i==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
 document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon))
 for(let i=0;i<38;i++)$('dust').insertAdjacentHTML('beforeend','<b style="left:'+Math.random()*100+'%;animation-duration:'+(7+Math.random()*12)+'s;animation-delay:-'+Math.random()*22+'s"></b>')
-let queued,scene,level=0,female=true,points=0,recent=[],s,view,busy=false,overview=false,test=false,ctx,muted=false,serial=0,timer
+let queued,scene,level=0,female=true,run=newRun(),recent=[],s,view,busy=false,overview=false,test=false,ctx,muted=false,serial=0,timer
 music.volume=.26
 function audio(){if(muted)return;try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();if(music.paused)music.play().catch(()=>{})}catch{}}
 function fx(f,end,duration,volume=.12,noise=false,delay=0){
@@ -22,21 +22,22 @@ function later(ms,fn){let n=serial;setTimeout(()=>{if(n===serial)fn()},ms)}
 function show(name,html=''){serial++;modal.close();scene=name;document.body.dataset.scene=name;panel.innerHTML=html;$('controls').hidden=name!=='maze';$('level').innerHTML='<b>'+(test?'Test · ':'')+'Tor '+(level+1)+'/5</b><span> · '+levels[level][0]+'</span>';if(!['maze','lost','escape','win'].includes(name))view?.stop()}
 function btn(label,fn,cls='primary',where=panel){let b=document.createElement('button');b.innerHTML=label;b.className=cls;b.onclick=fn;where.append(b);return b}
 function home(){test=false;level=0;show('home','<div class="start"></div>');let box=panel.firstChild;btn(icon('play')+'SPIELEN',()=>{audio();choose()},'primary',box);btn(icon('flask')+'Testmodus',()=>{audio();tests()},'small',box)}
-function choose(){show('choose','<h1>Wähle deine Figur</h1><div class="choices"></div>');['Abenteurerin','Abenteurer'].forEach((a,i)=>btn(a,()=>{female=!i;shine();if(test)maze();else{level=0;gate()}},'hero',panel.lastChild))}
+function choose(){show('choose','<h1>Wähle deine Figur</h1><div class="choices"></div>');['Abenteurerin','Abenteurer'].forEach((a,i)=>btn(a,()=>{female=!i;run=newRun();shine();if(test)maze();else{level=0;gate()}},'hero',panel.lastChild))}
 function tests(){test=true;show('test','<div class="panel stack"><h2>Testmodus</h2><p>Direkt ins Labyrinth</p><div class="tests"></div></div>');levels.forEach(([a],i)=>btn('<b>'+(i+1)+'</b> '+a,()=>{level=i;choose()},'testLevel',panel.querySelector('.tests')))}
 function dialog(title,body,ok='Verstanden',cb=null){let box=$('content');box.innerHTML='<h2>'+title+'</h2>'+body;btn(ok,()=>{modal.close();cb?.()},'primary',box);if(cb)btn('Abbrechen',()=>modal.close(),'secondary',box);modal.showModal()}
 $('home').onclick=()=>['maze','gate'].includes(scene)?dialog('Zurück zum Menü?','<p>Dein Fortschritt in diesem Durchlauf geht verloren.</p>','Zum Menü',home):home()
 $('restart').onclick=()=>dialog('Neuer Versuch?','<p>Löse drei neue Aufgaben. Dann startet das Labyrinth von vorne.</p>','Zum Tor',gate)
-$('help').onclick=()=>dialog('Spielanleitung','<p>Löse am Tor drei Aufgaben richtig. Wähle jeweils eines der vier Ergebnisse.</p><p>Gehe mit den Pfeiltasten, WASD, per Wischgeste oder durch Antippen eines Nachbarfelds zum leuchtenden Portal. Die Karte oben zeigt das ganze Labyrinth.</p>'+levels.slice(0,level+1).map(l=>'<p>'+l[1]+'</p>').join(''))
-function gate(){points=0;ask()}
+$('help').onclick=()=>dialog('Spielanleitung','<p>Löse am Tor drei Aufgaben richtig. Wähle jeweils eines der vier Ergebnisse. Nur wenn du am Tor keinen Rechenfehler machst, werden die Aufgaben am nächsten Tor schwieriger.</p><p>Gehe mit den Pfeiltasten, WASD, per Wischgeste oder durch Antippen eines Nachbarfelds zum leuchtenden Portal. Die Karte oben zeigt das ganze Labyrinth.</p>'+levels.slice(0,level+1).map(l=>'<p>'+l[1]+'</p>').join(''))
+function gate(){retryGate(run);ask()}
 function ask(){
- let q=question(level,recent);recent=[q.task,...recent.slice(0,7)]
- show('gate','<div class="panel stack"><div class="locks" aria-label="'+points+' von 3 richtig">'+[0,1,2].map(i=>'<i class="'+(i<points?'lit':'')+'"></i>').join('')+'</div><p>Löse drei Aufgaben, um das Tor zu öffnen.</p><div class="task">'+q.task+'</div><div class="answers"></div><div class="note" role="status">'+levels[level][1]+'</div></div>')
+ let q=question(run.difficulty,recent,run.correct);recent=[q.task,...recent.slice(0,7)]
+ show('gate','<div class="panel stack"><div class="locks" aria-label="'+run.correct+' von 3 richtig">'+[0,1,2].map(i=>'<i class="'+(i<run.correct?'lit':'')+'"></i>').join('')+'</div><p>Löse drei Aufgaben, um das Tor zu öffnen.</p><div class="task">'+q.task+'</div><div class="answers"></div><div class="note" role="status">'+levels[level][1]+'</div></div>')
  let list=panel.querySelector('.answers')
  q.options.forEach(v=>{let b=btn(v,()=>{
  Array.from(list.children).forEach(o=>o.disabled=true)
  let note=panel.querySelector('.note')
- if(v===q.answer){b.classList.add('good');shine();panel.querySelectorAll('.locks i')[points++].className='lit';note.textContent=points===3?'Das Tor öffnet sich!':'Richtig! '+points+' von 3 geschafft.';later(620,()=>{if(points<3)ask();else{show('opening');fx(260,50,1.6,.5,true);later(1500,maze)}})}
+ recordAnswer(run,v===q.answer)
+ if(v===q.answer){b.classList.add('good');shine();panel.querySelectorAll('.locks i')[run.correct-1].className='lit';note.textContent=run.correct===3?'Das Tor öffnet sich!':'Richtig! '+run.correct+' von 3 geschafft.';later(620,()=>{if(run.correct<3)ask();else{show('opening');fx(260,50,1.6,.5,true);later(1500,maze)}})}
  else{fx(244,106,.3);note.innerHTML='<b>Tipp</b> · '+q.tip;list.hidden=true;panel.querySelector('.task').style.color='#ffdf86';btn('Neue Aufgabe',ask,'secondary',panel.firstChild)}
  },'answer',list)})
 }
@@ -71,7 +72,7 @@ function victory(){
  let last=level===4;show('win','<div class="panel stack victory"><div class="portrait" style="background-position:'+(female?'left':'right')+' 21%"></div><h1>'+(last?'Du bist entkommen!':'Tor '+(level+1)+' geschafft!')+'</h1><p>'+(last?'Der Tempel ist eingestürzt. Du bist in Sicherheit!':'Du hast das Labyrinth „'+levels[level][0]+'“ gemeistert.')+'</p></div>')
  shine();let box=panel.firstChild
  if(test)btn('Zur Levelwahl',tests,'primary',box)
- else if(!last)btn('Weiter zu Tor '+(level+2),()=>{level++;gate()},'primary',box)
+ else if(!last)btn('Weiter zu Tor '+(level+2),()=>{advanceGate(run);level++;gate()},'primary',box)
  else btn('Noch einmal',chooseFromStart,'primary',box)
  btn('Hauptmenü',home,'small',box)
  for(let i=0;i<65;i++){let b=document.createElement('i');b.style='position:absolute;width:8px;height:13px;top:-20px;left:'+Math.random()*100+'%;background:'+['#ffbc32','#23ffc5','#fff5a2'][i%3];panel.appendChild(b);b.animate([{transform:'translate(0,0)'},{transform:'translate('+((Math.random()-.5)*250)+'px,110vh) rotate(620deg)'}],{duration:2200+Math.random()*2400,delay:Math.random()*1150})}
