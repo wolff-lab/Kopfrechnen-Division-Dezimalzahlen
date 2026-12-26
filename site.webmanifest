@@ -1,0 +1,24 @@
+{
+  "name": "Mission Labyrinth – Die fünf Tore",
+  "short_name": "Labyrinth",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "theme_color": "#062825",
+  "background_color": "#062825",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
