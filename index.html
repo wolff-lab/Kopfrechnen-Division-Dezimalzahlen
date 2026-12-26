@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#062825"><title>Mission Labyrinth – Die fünf Tore</title><link rel="stylesheet" href="style.css"></head>
+<body data-scene="home">
+<div id="sky"></div><div id="doors"><i></i><i></i></div><div id="world"></div><div id="dust"></div>
+<header><div><button class="orb" id="home" aria-label="Hauptmenü" data-icon="home"></button><div id="level"></div></div><div><button class="orb" id="overview" data-icon="map" aria-label="Übersicht"></button><button class="orb" id="sound" data-icon="on" aria-label="Ton ausschalten"></button><button class="orb" id="help" aria-label="Spielanleitung">?</button></div></header>
+<main id="panel"></main>
+<aside id="controls" hidden><div id="items"><span id="shields"></span><button class="orb" id="restart" data-icon="reset" aria-label="Level neu starten"></button></div><div id="pad"><button data-dir="up" aria-label="Nach oben"></button><button data-dir="left" aria-label="Nach links"></button><button data-dir="down" aria-label="Nach unten"></button><button data-dir="right" aria-label="Nach rechts"></button></div><button id="wait">Warten</button><div id="status" role="status"></div></aside>
+<dialog id="modal"><div id="content"></div></dialog>
+<audio id="music" loop preload="auto" src="theme.mp3"></audio><audio id="slurp" preload="auto" src="slurp.mp3"></audio>
+<script type="module" src="game.js"></script></body></html>
